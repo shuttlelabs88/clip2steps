@@ -1,0 +1,14 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "clip2steps",
+      "runtimeExecutable": ".venv/bin/uvicorn",
+      "runtimeArgs": ["app.main:app", "--port", "8077"],
+      "env": {
+        "ALLOW_DEV_NO_OPENAI": "true"
+      },
+      "port": 8077
+    }
+  ]
+}

@@ -1,0 +1,525 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Clip2Steps — turn a transcript into baby steps</title>
+    <meta
+      name="description"
+      content="Paste a video transcript and get a short summary plus clear baby-step instructions. Bring your own free Groq API key. Runs entirely in your browser."
+    />
+    <style>
+      :root {
+        color-scheme: light;
+        --bg: #f6f3ee;
+        --panel: #fffaf3;
+        --ink: #211f1c;
+        --muted: #706a63;
+        --line: #e4dbcf;
+        --accent: #2f5f5b;
+        --accent-strong: #244944;
+        --danger: #8b2f24;
+        --shadow: 0 18px 60px rgba(34, 27, 19, 0.08);
+      }
+
+      * { box-sizing: border-box; }
+
+      body {
+        margin: 0;
+        font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        background: radial-gradient(circle at top left, rgba(47, 95, 91, 0.1), transparent 35rem), var(--bg);
+        color: var(--ink);
+      }
+
+      button, input, textarea, select { font: inherit; }
+
+      .page-shell {
+        width: min(900px, calc(100% - 32px));
+        margin: 0 auto;
+        padding: 56px 0;
+      }
+
+      .hero { max-width: 760px; margin-bottom: 28px; }
+
+      .eyebrow {
+        margin: 0 0 10px;
+        color: var(--accent);
+        font-size: 0.82rem;
+        font-weight: 750;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+      }
+
+      h1, h2, h3, p { margin-top: 0; }
+
+      h1 {
+        margin-bottom: 12px;
+        font-size: clamp(2.4rem, 7vw, 5rem);
+        line-height: 0.95;
+        letter-spacing: -0.06em;
+      }
+
+      h2 {
+        margin-bottom: 18px;
+        font-size: clamp(1.35rem, 3vw, 1.9rem);
+        letter-spacing: -0.03em;
+      }
+
+      h3 { margin-bottom: 12px; font-size: 1rem; }
+
+      .hero-copy { max-width: 720px; color: var(--muted); font-size: 1.05rem; line-height: 1.65; }
+
+      .panel {
+        background: rgba(255, 250, 243, 0.9);
+        border: 1px solid var(--line);
+        border-radius: 26px;
+        box-shadow: var(--shadow);
+        padding: clamp(20px, 4vw, 32px);
+        margin-bottom: 20px;
+      }
+
+      label { display: block; margin-bottom: 8px; font-size: 0.93rem; font-weight: 700; }
+
+      input, textarea, select {
+        width: 100%;
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        background: #fffdf9;
+        color: var(--ink);
+        padding: 13px 15px;
+        outline: none;
+      }
+
+      textarea { resize: vertical; }
+
+      input:focus, textarea:focus, select:focus {
+        border-color: var(--accent);
+        box-shadow: 0 0 0 4px rgba(47, 95, 91, 0.12);
+      }
+
+      .row { display: flex; gap: 10px; align-items: stretch; }
+      .row input { flex: 1; }
+
+      .form-row {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 200px;
+        align-items: end;
+        gap: 16px;
+        margin-top: 18px;
+      }
+
+      button { border: 0; border-radius: 14px; cursor: pointer; font-weight: 750; }
+
+      .primary {
+        width: 100%;
+        margin-top: 22px;
+        padding: 15px 18px;
+        background: var(--accent);
+        color: #fff;
+      }
+      .primary:hover { background: var(--accent-strong); }
+      .primary:disabled { cursor: wait; opacity: 0.65; }
+
+      .secondary {
+        padding: 12px 16px;
+        border: 1px solid var(--line);
+        background: #fffdf9;
+        color: var(--accent);
+        white-space: nowrap;
+      }
+
+      .hint, .meta { color: var(--muted); font-size: 0.9rem; line-height: 1.5; }
+      .hint { margin: 12px 0 0; }
+      .hint a { color: var(--accent); }
+
+      .link-btn {
+        background: none;
+        border: 0;
+        padding: 0;
+        color: var(--accent);
+        font-weight: 700;
+        cursor: pointer;
+        text-decoration: underline;
+      }
+
+      .divider {
+        display: flex; align-items: center; gap: 12px;
+        margin: 20px 0; color: var(--muted); font-size: 0.9rem;
+      }
+      .divider::before, .divider::after {
+        content: ""; flex: 1; height: 1px; background: var(--line);
+      }
+
+      .status {
+        margin: 8px 0 0; border-radius: 16px; border: 1px solid var(--line);
+        padding: 14px 16px; background: #fffdf9; color: var(--muted);
+      }
+      .status.error { border-color: rgba(139, 47, 36, 0.3); color: var(--danger); }
+      .status.ok { border-color: rgba(47, 95, 91, 0.3); color: var(--accent-strong); }
+      .status.loading { display: flex; align-items: center; gap: 12px; color: var(--accent-strong); }
+
+      .spinner {
+        flex: none; width: 18px; height: 18px;
+        border: 2px solid rgba(47, 95, 91, 0.25);
+        border-top-color: var(--accent);
+        border-radius: 50%;
+        animation: spin 0.8s linear infinite;
+      }
+      @keyframes spin { to { transform: rotate(360deg); } }
+      @media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 2.4s; } }
+
+      .results-header {
+        display: flex; justify-content: space-between; gap: 20px;
+        align-items: flex-start; margin-bottom: 18px;
+      }
+
+      .result-card {
+        border: 1px solid var(--line); border-radius: 20px;
+        background: rgba(255, 253, 249, 0.8); padding: 20px; margin-bottom: 16px;
+      }
+      .result-card p:last-child, .result-card ul:last-child, .result-card ol:last-child { margin-bottom: 0; }
+
+      ol, ul { padding-left: 1.3rem; }
+      li { margin: 0.55rem 0; line-height: 1.55; }
+
+      .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+
+      [hidden] { display: none !important; }
+
+      footer { margin-top: 8px; color: var(--muted); font-size: 0.82rem; line-height: 1.6; }
+      footer a { color: var(--accent); }
+
+      @media (max-width: 720px) {
+        .page-shell { width: min(100% - 22px, 900px); padding: 28px 0; }
+        .form-row, .grid { grid-template-columns: 1fr; }
+        .results-header { flex-direction: column; }
+        .secondary, .results-header .secondary { width: 100%; }
+        .row { flex-direction: column; }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="page-shell">
+      <section class="hero">
+        <p class="eyebrow">Transcript → short summary → baby steps</p>
+        <h1>Clip2Steps</h1>
+        <p class="hero-copy">
+          Paste a video transcript and get a calm, under-200-word summary plus clear baby-step
+          instructions. Runs entirely in your browser using your own free Groq key — nothing is
+          sent to any server except Groq.
+        </p>
+      </section>
+
+      <!-- API KEY -->
+      <section class="panel">
+        <h2>1. Your Groq API key</h2>
+        <label for="api-key">Groq API key</label>
+        <div class="row">
+          <input id="api-key" type="password" placeholder="gsk_..." autocomplete="off" spellcheck="false" />
+          <button id="save-key" type="button" class="secondary">Save</button>
+        </div>
+        <p class="hint">
+          Free to create at <a href="https://console.groq.com/keys" target="_blank" rel="noopener">console.groq.com/keys</a>.
+          Your key is stored only in this browser (localStorage) and sent only to Groq — never to us.
+          <button id="clear-key" type="button" class="link-btn">Clear saved key</button>
+        </p>
+      </section>
+
+      <!-- INPUT -->
+      <section class="panel">
+        <h2>2. Paste the transcript</h2>
+        <form id="breakdown-form">
+          <label for="transcript">Video transcript or captions</label>
+          <textarea
+            id="transcript"
+            rows="9"
+            placeholder="Paste the transcript here. (On YouTube: click ··· under the video → 'Show transcript' → copy the text.)"
+          ></textarea>
+
+          <p class="hint">
+            No transcript handy? <button type="button" id="load-example" class="link-btn">Load an example</button>.
+            A browser-only app can't download videos, so paste the words rather than a link.
+          </p>
+
+          <div class="form-row">
+            <label for="max-words" style="margin-bottom:0">Summary word limit</label>
+            <select id="max-words">
+              <option value="200" selected>200 words</option>
+              <option value="150">150 words</option>
+              <option value="100">100 words</option>
+            </select>
+          </div>
+
+          <button type="submit" id="submit" class="primary">Create breakdown</button>
+        </form>
+        <section id="status" class="status" role="status" aria-live="polite" hidden></section>
+      </section>
+
+      <!-- RESULTS -->
+      <section id="results" class="panel" hidden>
+        <div class="results-header">
+          <h2 style="margin:0">Your breakdown</h2>
+          <button id="copy" type="button" class="secondary">Copy</button>
+        </div>
+
+        <article class="result-card">
+          <h3>Summary</h3>
+          <p id="summary"></p>
+          <p id="word-count" class="meta"></p>
+        </article>
+
+        <article class="result-card">
+          <h3>Baby steps</h3>
+          <ol id="baby-steps"></ol>
+        </article>
+
+        <div class="grid">
+          <article class="result-card">
+            <h3>Key takeaways</h3>
+            <ul id="key-takeaways"></ul>
+          </article>
+          <article class="result-card">
+            <h3>Tools or materials</h3>
+            <ul id="tools"></ul>
+          </article>
+        </div>
+
+        <article class="result-card">
+          <h3>Safety notes / caveats</h3>
+          <ul id="safety-notes"></ul>
+        </article>
+      </section>
+
+      <footer>
+        Clip2Steps runs client-side. Use only content you have the right to process.
+        AI output can be wrong — check anything important.
+      </footer>
+    </main>
+
+    <script>
+      const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
+      const MODEL = "llama-3.3-70b-versatile";
+      const KEY_STORE = "clip2steps_groq_key";
+
+      const $ = (id) => document.getElementById(id);
+      const keyInput = $("api-key");
+      const form = $("breakdown-form");
+      const transcriptEl = $("transcript");
+      const submitBtn = $("submit");
+      const statusBox = $("status");
+      const results = $("results");
+      const copyBtn = $("copy");
+
+      let latestText = "";
+
+      // ---- API key persistence ----
+      const savedKey = localStorage.getItem(KEY_STORE);
+      if (savedKey) keyInput.value = savedKey;
+
+      $("save-key").addEventListener("click", () => {
+        const k = keyInput.value.trim();
+        if (!k) { setStatus("Paste your Groq key first.", "error"); return; }
+        localStorage.setItem(KEY_STORE, k);
+        setStatus("Key saved in this browser.", "ok");
+        setTimeout(() => setStatus(""), 1600);
+      });
+
+      $("clear-key").addEventListener("click", () => {
+        localStorage.removeItem(KEY_STORE);
+        keyInput.value = "";
+        setStatus("Saved key cleared.", "ok");
+        setTimeout(() => setStatus(""), 1600);
+      });
+
+      $("load-example").addEventListener("click", () => {
+        transcriptEl.value =
+          "Today I'll show you how to make simple cold brew coffee at home. " +
+          "First, grab a large jar or jug. Add one cup of coarse ground coffee. " +
+          "Pour in four cups of cold water slowly, then stir gently so all the grounds get wet. " +
+          "Cover it and leave it in the fridge for about twelve hours. " +
+          "After that, strain it through a paper filter or a fine sieve into another container. " +
+          "Be careful lifting the jar, it gets heavy and the glass can be slippery. " +
+          "Pour over ice and dilute with water or milk to taste. That's it, smooth cold brew with no bitterness.";
+        transcriptEl.focus();
+      });
+
+      // ---- helpers ----
+      function setStatus(message, kind = "") {
+        statusBox.hidden = !message;
+        statusBox.className = "status" + (kind ? " " + kind : "");
+        statusBox.innerHTML = "";
+        if (!message) return;
+        if (kind === "loading") {
+          const s = document.createElement("span");
+          s.className = "spinner";
+          s.setAttribute("aria-hidden", "true");
+          statusBox.appendChild(s);
+        }
+        statusBox.appendChild(document.createTextNode(message));
+      }
+
+      function setList(id, items, emptyText = "None mentioned.") {
+        const node = $(id);
+        node.innerHTML = "";
+        if (!items || !items.length) {
+          const li = document.createElement("li");
+          li.textContent = emptyText;
+          node.appendChild(li);
+          return;
+        }
+        for (const item of items) {
+          const li = document.createElement("li");
+          li.textContent = item;
+          node.appendChild(li);
+        }
+      }
+
+      function wordCount(text) {
+        return (text.match(/\b[\w'-]+\b/g) || []).length;
+      }
+
+      function coerce(data) {
+        const out = { summary: String(data.summary || "").trim() };
+        for (const k of ["baby_steps", "key_takeaways", "tools_or_materials", "safety_notes"]) {
+          out[k] = Array.isArray(data[k])
+            ? data[k].map((x) => String(x).trim()).filter(Boolean)
+            : [];
+        }
+        return out;
+      }
+
+      function render(data) {
+        results.hidden = false;
+        $("summary").textContent = data.summary;
+        $("word-count").textContent = `${wordCount(data.summary)} words`;
+        setList("baby-steps", data.baby_steps, "No steps found.");
+        setList("key-takeaways", data.key_takeaways);
+        setList("tools", data.tools_or_materials);
+        setList("safety-notes", data.safety_notes, "No safety notes mentioned.");
+
+        latestText = [
+          `Summary:\n${data.summary}`,
+          `\nBaby steps:\n${data.baby_steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`,
+          `\nKey takeaways:\n${data.key_takeaways.map((s) => `- ${s}`).join("\n")}`,
+          `\nTools/materials:\n${data.tools_or_materials.map((s) => `- ${s}`).join("\n")}`,
+          `\nSafety notes:\n${data.safety_notes.map((s) => `- ${s}`).join("\n")}`,
+        ].join("\n");
+
+        results.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+
+      function buildPrompt(transcript, maxWords) {
+        const system =
+          "You convert video transcripts into calm, practical instructions. " +
+          "Do not invent details not present in the transcript. Do not copy large chunks of transcript. " +
+          "Use plain English. The summary must cover the full video, not just the beginning. " +
+          "Baby steps must be concrete and sequential. If the transcript is vague, say what is unclear " +
+          "inside safety_notes. Always reply with a single JSON object and nothing else.";
+        const user =
+          `Create a video breakdown from this transcript.\n\n` +
+          `Reply with ONLY a JSON object using exactly these keys:\n` +
+          `- "summary": string, ${maxWords} words or fewer, covering the whole video.\n` +
+          `- "baby_steps": array of short strings, concrete and in order, small enough for a total beginner.\n` +
+          `- "key_takeaways": array of short strings (may be empty).\n` +
+          `- "tools_or_materials": array of short strings; empty array if none are mentioned.\n` +
+          `- "safety_notes": array of short strings for risks, missing measurements, unsafe actions, ` +
+          `medical/legal/financial claims, or unclear steps. May be empty.\n\n` +
+          `Rules:\n- If this is a recipe, DIY task, workout, repair, code tutorial, or routine, preserve the action order.\n\n` +
+          `Transcript:\n${transcript}`;
+        return { system, user };
+      }
+
+      // ---- submit ----
+      form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+
+        const key = keyInput.value.trim();
+        const transcript = transcriptEl.value.trim();
+        const maxWords = Number($("max-words").value || 200);
+
+        if (!key) { setStatus("Add your Groq API key above first.", "error"); return; }
+        if (transcript.length < 50) {
+          setStatus("Paste a longer transcript (at least a few sentences).", "error");
+          return;
+        }
+        // Friendly nudge if they pasted only a link.
+        if (/^https?:\/\/\S+$/i.test(transcript)) {
+          setStatus(
+            "That looks like a link. This browser app can't download videos — paste the transcript text instead (on YouTube: ··· → Show transcript → copy).",
+            "error"
+          );
+          return;
+        }
+
+        // Save the key on first successful use too.
+        localStorage.setItem(KEY_STORE, key);
+
+        submitBtn.disabled = true;
+        submitBtn.textContent = "Working…";
+        results.hidden = true;
+        setStatus("Asking Groq to break this down…", "loading");
+
+        const { system, user } = buildPrompt(transcript.slice(0, 120000), maxWords);
+
+        try {
+          const res = await fetch(GROQ_URL, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${key}`,
+            },
+            body: JSON.stringify({
+              model: MODEL,
+              messages: [
+                { role: "system", content: system },
+                { role: "user", content: user },
+              ],
+              response_format: { type: "json_object" },
+              temperature: 0.2,
+            }),
+          });
+
+          if (!res.ok) {
+            let detail = `Groq returned an error (HTTP ${res.status}).`;
+            if (res.status === 401) detail = "Your Groq key was rejected. Check it and save again.";
+            else if (res.status === 429) detail = "Groq rate limit hit. Wait a moment and try again.";
+            else {
+              try {
+                const e = await res.json();
+                if (e?.error?.message) detail = e.error.message;
+              } catch (_) {}
+            }
+            throw new Error(detail);
+          }
+
+          const json = await res.json();
+          const content = json?.choices?.[0]?.message?.content;
+          if (!content) throw new Error("Groq returned an empty response. Try again.");
+
+          render(coerce(JSON.parse(content)));
+          setStatus("");
+        } catch (err) {
+          const msg =
+            err.name === "TypeError"
+              ? "Could not reach Groq. Check your internet connection and try again."
+              : err.message || "Something went wrong.";
+          setStatus(msg, "error");
+        } finally {
+          submitBtn.disabled = false;
+          submitBtn.textContent = "Create breakdown";
+        }
+      });
+
+      copyBtn.addEventListener("click", async () => {
+        if (!latestText) return;
+        try {
+          await navigator.clipboard.writeText(latestText);
+          copyBtn.textContent = "Copied";
+        } catch {
+          copyBtn.textContent = "Copy failed";
+        }
+        setTimeout(() => (copyBtn.textContent = "Copy"), 1400);
+      });
+    </script>
+  </body>
+</html>

@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Clip2Steps</title>
+    <link rel="stylesheet" href="/static/styles.css" />
+  </head>
+  <body>
+    <main class="page-shell">
+      <section class="hero">
+        <p class="eyebrow">Video link → short summary → baby steps</p>
+        <h1>Clip2Steps</h1>
+        <p class="hero-copy">
+          Paste a public video link from YouTube, TikTok, Vimeo, Instagram, or similar platforms. The app tries captions first, then falls back to audio transcription when needed.
+        </p>
+      </section>
+
+      <section class="panel input-panel" aria-labelledby="form-title">
+        <h2 id="form-title">Break down a video</h2>
+        <form id="breakdown-form">
+          <label for="video-url">Video link</label>
+          <input
+            id="video-url"
+            name="url"
+            type="url"
+            placeholder="https://www.youtube.com/watch?v=..."
+            autocomplete="off"
+          />
+
+          <div class="divider"><span>or paste transcript</span></div>
+
+          <label for="transcript">Transcript fallback</label>
+          <textarea id="transcript" name="transcript" rows="7" placeholder="Paste transcript here if a link fails or you already have captions..."></textarea>
+
+          <div class="form-row">
+            <label for="max-words">Summary word limit</label>
+            <select id="max-words" name="max_summary_words">
+              <option value="200" selected>200 words</option>
+              <option value="150">150 words</option>
+              <option value="100">100 words</option>
+            </select>
+          </div>
+
+          <button type="submit" id="submit-button">Create breakdown</button>
+          <p class="hint">Use only content you have permission to process. Private, age-gated, login-only, or restricted links may fail.</p>
+        </form>
+      </section>
+
+      <section id="status" class="status" role="status" aria-live="polite" hidden></section>
+
+      <section id="results" class="panel results-panel" hidden>
+        <div class="results-header">
+          <div>
+            <p class="eyebrow" id="source-type"></p>
+            <h2 id="video-title">Breakdown</h2>
+          </div>
+          <button id="copy-button" type="button" class="secondary-button">Copy</button>
+        </div>
+
+        <article class="result-card">
+          <h3>Under-200-word summary</h3>
+          <p id="summary"></p>
+          <p id="word-count" class="meta"></p>
+        </article>
+
+        <article class="result-card">
+          <h3>Baby steps</h3>
+          <ol id="baby-steps"></ol>
+        </article>
+
+        <div class="grid">
+          <article class="result-card">
+            <h3>Key takeaways</h3>
+            <ul id="key-takeaways"></ul>
+          </article>
+          <article class="result-card">
+            <h3>Tools or materials</h3>
+            <ul id="tools"></ul>
+          </article>
+        </div>
+
+        <article class="result-card" id="safety-card">
+          <h3>Safety notes / caveats</h3>
+          <ul id="safety-notes"></ul>
+        </article>
+      </section>
+    </main>
+
+    <script src="/static/app.js"></script>
+  </body>
+</html>

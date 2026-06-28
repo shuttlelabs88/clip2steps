@@ -1,0 +1,8 @@
+fastapi==0.115.12
+uvicorn[standard]==0.34.3
+pydantic==2.11.7
+python-dotenv==1.1.0
+openai==1.91.0
+# yt-dlp must be kept current: video sites (esp. YouTube) frequently change and
+# break older releases. Use a floor, not a hard pin, and upgrade regularly.
+yt-dlp>=2026.6.9
