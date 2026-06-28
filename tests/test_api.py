@@ -48,7 +48,7 @@ FAKE_BREAKDOWN = {
 
 def test_breakdown_with_pasted_transcript_mocked_ai(monkeypatch):
     # Mock the AI so transcript-to-steps shaping is tested without OpenAI.
-    monkeypatch.setattr(main, "create_breakdown", lambda transcript, words: FAKE_BREAKDOWN)
+    monkeypatch.setattr(main, "create_breakdown", lambda transcript, words, key=None: FAKE_BREAKDOWN)
 
     res = client.post(
         "/api/breakdown",
@@ -64,17 +64,17 @@ def test_breakdown_with_pasted_transcript_mocked_ai(monkeypatch):
 
 
 def test_breakdown_missing_api_key_returns_clean_error(monkeypatch):
-    def _raise(_transcript, _words):
-        raise AIConfigurationError("OPENAI_API_KEY is not set.")
+    def _raise(_transcript, _words, _key=None):
+        raise AIConfigurationError("Add your free Groq API key in Settings to create a breakdown.")
 
     monkeypatch.setattr(main, "create_breakdown", _raise)
     res = client.post("/api/breakdown", json={"transcript": TRANSCRIPT})
     assert res.status_code == 500
-    assert "OPENAI_API_KEY" in res.json()["detail"]
+    assert "Groq API key" in res.json()["detail"]
 
 
 def test_breakdown_hides_unexpected_errors(monkeypatch):
-    def _boom(_transcript, _words):
+    def _boom(_transcript, _words, _key=None):
         raise ValueError("internal detail that must not leak")
 
     monkeypatch.setattr(main, "create_breakdown", _boom)

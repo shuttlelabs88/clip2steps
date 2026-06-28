@@ -8,11 +8,35 @@
   </head>
   <body>
     <main class="page-shell">
-      <section class="hero">
+      <header class="topbar">
         <p class="eyebrow">Video link → short summary → baby steps</p>
+        <button id="settings-button" type="button" class="secondary-button" aria-expanded="false">
+          ⚙ Settings
+        </button>
+      </header>
+
+      <section class="hero">
         <h1>Clip2Steps</h1>
         <p class="hero-copy">
-          Paste a public video link from YouTube, TikTok, Vimeo, Instagram, or similar platforms. The app tries captions first, then falls back to audio transcription when needed.
+          Paste a public video link from YouTube, TikTok, Vimeo, Instagram, or similar platforms.
+          The app pulls the captions, then falls back to audio transcription when needed, and turns
+          it into a short summary plus clear baby steps.
+        </p>
+      </section>
+
+      <!-- SETTINGS (hidden until opened) -->
+      <section id="settings-panel" class="panel settings-panel" hidden>
+        <h2>Settings</h2>
+        <label for="api-key">Your Groq API key</label>
+        <div class="key-row">
+          <input id="api-key" type="password" placeholder="gsk_..." autocomplete="off" spellcheck="false" />
+          <button id="save-key" type="button" class="secondary-button">Save</button>
+        </div>
+        <p class="hint">
+          Free to create at
+          <a href="https://console.groq.com/keys" target="_blank" rel="noopener">console.groq.com/keys</a>.
+          Stored only in this browser and sent only with your requests to power the AI.
+          <button id="clear-key" type="button" class="link-btn">Clear saved key</button>
         </p>
       </section>
 
@@ -27,11 +51,6 @@
             placeholder="https://www.youtube.com/watch?v=..."
             autocomplete="off"
           />
-
-          <div class="divider"><span>or paste transcript</span></div>
-
-          <label for="transcript">Transcript fallback</label>
-          <textarea id="transcript" name="transcript" rows="7" placeholder="Paste transcript here if a link fails or you already have captions..."></textarea>
 
           <div class="form-row">
             <label for="max-words">Summary word limit</label>

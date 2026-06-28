@@ -14,8 +14,8 @@ from pathlib import Path
 from typing import Any
 
 import yt_dlp
-from openai import OpenAI
 
+from app.ai import make_client, resolve_api_key
 from app.text_utils import normalise_whitespace, strip_json3, strip_vtt_or_srt
 
 
@@ -43,7 +43,7 @@ USER_AGENT = "Mozilla/5.0 Clip2Steps/1.0"
 MIN_TRANSCRIPT_CHARS = 120
 
 
-def extract_transcript_from_url(url: str) -> TranscriptResult:
+def extract_transcript_from_url(url: str, api_key: str | None = None) -> TranscriptResult:
     validate_public_url(url)
 
     info = _extract_info(url)
@@ -63,7 +63,7 @@ def extract_transcript_from_url(url: str) -> TranscriptResult:
     if os.getenv("ALLOW_AUDIO_FALLBACK", "true").lower() != "true":
         raise TranscriptUnavailableError("No captions were found and audio fallback is disabled.")
 
-    transcript = _download_audio_and_transcribe(url)
+    transcript = _download_audio_and_transcribe(url, api_key)
     if len(transcript) < MIN_TRANSCRIPT_CHARS:
         raise TranscriptUnavailableError("Could not produce a useful transcript from this video.")
 
@@ -174,9 +174,9 @@ def _fetch_text(url: str) -> str:
         return response.read().decode(charset, errors="replace")
 
 
-def _download_audio_and_transcribe(url: str) -> str:
-    if not os.getenv("OPENAI_API_KEY") and os.getenv("ALLOW_DEV_NO_OPENAI", "false").lower() != "true":
-        raise TranscriptUnavailableError("Audio fallback requires OPENAI_API_KEY.")
+def _download_audio_and_transcribe(url: str, api_key: str | None = None) -> str:
+    if not resolve_api_key(api_key) and os.getenv("ALLOW_DEV_NO_OPENAI", "false").lower() != "true":
+        raise TranscriptUnavailableError("This video has no captions, so it needs audio transcription — add your Groq API key in Settings.")
 
     if shutil.which("ffmpeg") is None:
         raise TranscriptUnavailableError("Audio fallback requires ffmpeg. Install ffmpeg or use a video with captions.")
@@ -212,7 +212,7 @@ def _download_audio_and_transcribe(url: str) -> str:
             raise TranscriptUnavailableError("Audio extraction did not produce an MP3 file.")
 
         chunks = _ensure_audio_chunks(audio_files[0], tmp_path)
-        return normalise_whitespace(" ".join(_transcribe_audio_file(chunk) for chunk in chunks))
+        return normalise_whitespace(" ".join(_transcribe_audio_file(chunk, api_key) for chunk in chunks))
 
 
 def _ensure_audio_chunks(audio_file: Path, tmp_path: Path) -> list[Path]:
@@ -247,14 +247,12 @@ def _ensure_audio_chunks(audio_file: Path, tmp_path: Path) -> list[Path]:
     return chunks
 
 
-def _transcribe_audio_file(path: Path) -> str:
-    if os.getenv("ALLOW_DEV_NO_OPENAI", "false").lower() == "true" and not os.getenv("OPENAI_API_KEY"):
-        return "Development transcript placeholder. Add OPENAI_API_KEY to transcribe real audio."
+def _transcribe_audio_file(path: Path, api_key: str | None = None) -> str:
+    key = resolve_api_key(api_key)
+    if os.getenv("ALLOW_DEV_NO_OPENAI", "false").lower() == "true" and not key:
+        return "Development transcript placeholder. Add a Groq API key to transcribe real audio."
 
-    client = OpenAI(
-        timeout=float(os.getenv("OPENAI_TIMEOUT_SECONDS", "60")),
-        base_url=os.getenv("OPENAI_BASE_URL") or None,
-    )
+    client = make_client(key)
     model = os.getenv("OPENAI_TRANSCRIBE_MODEL", "whisper-large-v3-turbo")
     with path.open("rb") as audio:
         result = client.audio.transcriptions.create(

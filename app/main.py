@@ -5,7 +5,7 @@ import os
 from pathlib import Path
 
 from dotenv import load_dotenv
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, Header, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
@@ -50,7 +50,10 @@ def health() -> dict[str, str]:
 
 
 @app.post("/api/breakdown", response_model=BreakdownResponse)
-def breakdown(payload: BreakdownRequest) -> BreakdownResponse:
+def breakdown(
+    payload: BreakdownRequest,
+    x_groq_key: str | None = Header(default=None),
+) -> BreakdownResponse:
     try:
         if payload.transcript and len(payload.transcript.strip()) >= 50:
             source_type = "pasted_transcript"
@@ -58,14 +61,14 @@ def breakdown(payload: BreakdownRequest) -> BreakdownResponse:
             transcript = payload.transcript
         else:
             if not payload.url:
-                raise HTTPException(status_code=400, detail="Paste a video link or a transcript.")
-            result = extract_transcript_from_url(payload.url)
+                raise HTTPException(status_code=400, detail="Paste a video link.")
+            result = extract_transcript_from_url(payload.url, x_groq_key)
             source_type = result.source_type
             title = result.title
             transcript = result.transcript
 
         transcript = clamp_text(transcript, int(os.getenv("MAX_TRANSCRIPT_CHARS", "120000")))
-        data = create_breakdown(transcript, payload.max_summary_words)
+        data = create_breakdown(transcript, payload.max_summary_words, x_groq_key)
 
         return BreakdownResponse(
             source_type=source_type,  # type: ignore[arg-type]

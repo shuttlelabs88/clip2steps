@@ -17,15 +17,24 @@ class AIRequestError(RuntimeError):
     """Raised when the AI service is reachable but fails to return a usable result."""
 
 
-def make_client() -> OpenAI:
-    """Create an OpenAI-compatible client.
+DEFAULT_BASE_URL = "https://api.groq.com/openai/v1"
 
-    Works with OpenAI or any OpenAI-compatible provider (e.g. Groq) by setting
+
+def resolve_api_key(api_key: str | None = None) -> str | None:
+    """Use the per-request key if given, else fall back to the server env key."""
+    return (api_key or "").strip() or os.getenv("OPENAI_API_KEY") or None
+
+
+def make_client(api_key: str | None = None) -> OpenAI:
+    """Create an OpenAI-compatible client for the given key.
+
+    The app is bring-your-own-key: the key comes from the user (Settings menu)
+    per request. Defaults to Groq's OpenAI-compatible endpoint; override with
     OPENAI_BASE_URL. Uses a configurable request timeout.
     """
     timeout = float(os.getenv("OPENAI_TIMEOUT_SECONDS", "60"))
-    base_url = os.getenv("OPENAI_BASE_URL") or None
-    return OpenAI(timeout=timeout, base_url=base_url)
+    base_url = os.getenv("OPENAI_BASE_URL") or DEFAULT_BASE_URL
+    return OpenAI(api_key=resolve_api_key(api_key), timeout=timeout, base_url=base_url)
 
 
 _LIST_KEYS = ("baby_steps", "key_takeaways", "tools_or_materials", "safety_notes")
@@ -50,15 +59,16 @@ def _coerce_breakdown(data: Any) -> dict[str, Any]:
     return result
 
 
-def create_breakdown(transcript: str, max_summary_words: int = 200) -> dict[str, Any]:
+def create_breakdown(transcript: str, max_summary_words: int = 200, api_key: str | None = None) -> dict[str, Any]:
     transcript = clamp_text(transcript, int(os.getenv("MAX_TRANSCRIPT_CHARS", "120000")))
 
-    if not os.getenv("OPENAI_API_KEY"):
+    key = resolve_api_key(api_key)
+    if not key:
         if os.getenv("ALLOW_DEV_NO_OPENAI", "false").lower() == "true":
             return local_dev_breakdown(transcript, max_summary_words)
-        raise AIConfigurationError("OPENAI_API_KEY is not set. Add it to .env or set ALLOW_DEV_NO_OPENAI=true for local testing.")
+        raise AIConfigurationError("Add your free Groq API key in Settings to create a breakdown.")
 
-    client = make_client()
+    client = make_client(key)
     model = os.getenv("OPENAI_SUMMARY_MODEL", "llama-3.3-70b-versatile")
 
     system_prompt = (

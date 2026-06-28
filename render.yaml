@@ -1,0 +1,17 @@
+# Render deployment (free tier). Build & ffmpeg come from the Dockerfile.
+# This app is bring-your-own-key: users enter their own free Groq key in the
+# Settings menu, so NO API key is stored on the server.
+services:
+  - type: web
+    name: clip2steps
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: OPENAI_BASE_URL
+        value: https://api.groq.com/openai/v1
+      - key: OPENAI_SUMMARY_MODEL
+        value: llama-3.3-70b-versatile
+      - key: OPENAI_TRANSCRIBE_MODEL
+        value: whisper-large-v3-turbo
